@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Usuarios | Intranet{% endblock %}
+{% block page_title %}Usuarios{% endblock %}
+{% block crumb_here %}Usuarios{% endblock %}
+{% block nav_home_active %}{% endblock %}
+
+{% block extra_css %}
+<style>
+  :root{
+    --brand-action:#ff6600;         /* naranjo que combina con success/warning */
+    --brand-action-hover:#e65500;
+  }
+  .btn-action{
+    --bs-btn-color:#fff;
+    --bs-btn-bg:var(--brand-action);
+    --bs-btn-border-color:var(--brand-action);
+    --bs-btn-hover-color:#fff;
+    --bs-btn-hover-bg:var(--brand-action-hover);
+    --bs-btn-hover-border-color:var(--brand-action-hover);
+    --bs-btn-focus-shadow-rgb:255,102,0;
+    --bs-btn-active-bg:var(--brand-action-hover);
+    --bs-btn-active-border-color:var(--brand-action-hover);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5 class="mb-0">Lista de usuarios</h5>
+    <a href="{% url 'usuario_crear' %}" class="btn btn-primary btn-sm">
+      <i class="bi bi-plus"></i> Nuevo usuario
+    </a>
+  </div>
+
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-success table-striped table-hover align-middle mb-0">
+        <thead class="table-success">
+          <tr>
+            <th>Usuario</th>
+            <th>Nombre</th>
+            <th>Email</th>
+            <th>Activo</th>
+            <th>Staff</th>
+            <th>Perfil</th>
+            <th>Grupos</th>
+            <th>Permisos</th>
+            <th style="width:140px;">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in usuarios %}
+            {% with perfil=u.perfil grupos=u.groups.all perms=u.get_all_permissions %}
+            <tr>
+              <td>{{ u.username }}</td>
+              <td>{{ u.get_full_name|default:"—" }}</td>
+              <td>{{ u.email }}</td>
+              <td>
+                {% if u.is_active %}<span class="badge text-bg-success">Sí</span>
+                {% else %}<span class="badge text-bg-secondary">No</span>{% endif %}
+              </td>
+              <td>
+                {% if u.is_staff %}<span class="badge text-bg-info">Sí</span>
+                {% else %}<span class="badge text-bg-secondary">No</span>{% endif %}
+              </td>
+              <td>
+                {% if perfil %}
+                  <div class="d-flex flex-column gap-1">
+                    <span class="badge text-bg-warning">{{ perfil.tipo|default:"Sin tipo" }}</span>
+                    <div class="small d-flex flex-wrap gap-1">
+                      {% if perfil.auto_approve %}
+                        <span class="badge text-bg-success">Auto-aprueba</span>
+                      {% else %}
+                        <span class="badge text-bg-secondary">No auto-aprueba</span>
+                      {% endif %}
+                      {% if perfil.can_approve %}
+                        <span class="badge text-bg-success">Aprueba OC</span>
+                      {% else %}
+                        <span class="badge text-bg-secondary">No aprueba OC</span>
+                      {% endif %}
+                    </div>
+                  </div>
+                {% else %}
+                  <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if grupos %}
+                  {% for g in grupos %}
+                    <span class="badge text-bg-light border">{{ g.name }}</span>
+                  {% empty %}
+                    <span class="text-muted">—</span>
+                  {% endfor %}
+                {% else %}
+                  <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+              <td>
+                {% with count=perms|length %}
+                  <button type="button"
+                          class="btn btn-sm btn-success"
+                          data-bs-toggle="modal"
+                          data-bs-target="#permsModal-{{ u.id }}">
+                    <i class="bi bi-shield-check me-1"></i> Permisos ({{ count }})
+                  </button>
+                {% endwith %}
+              </td>
+              <td>
+                <div class="btn-group btn-group-sm" role="group">
+                  <a href="{% url 'usuario_editar' u.id %}" class="btn btn-action" title="Editar">
+                    <i class="bi bi-pencil"></i>
+                  </a>
+                  <a href="{% url 'usuario_detalle' u.id %}" class="btn btn-outline-dark" title="Ver">
+                    <i class="bi bi-eye"></i>
+                  </a>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Modal permisos -->
+            <div class="modal fade" id="permsModal-{{ u.id }}" tabindex="-1" aria-hidden="true">
+              <div class="modal-dialog modal-dialog-scrollable modal-lg">
+                <div class="modal-content">
+                  <div class="modal-header">
+                    <h6 class="modal-title">Permisos de {{ u.username }}</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                  </div>
+                  <div class="modal-body">
+                    <div class="mb-2">
+                      <strong>Grupos:</strong>
+                      {% if grupos %}
+                        {% for g in grupos %}
+                          <span class="badge text-bg-light border">{{ g.name }}</span>
+                        {% empty %}<span class="text-muted">—</span>{% endfor %}
+                      {% else %}
+                        <span class="text-muted">—</span>
+                      {% endif %}
+                    </div>
+                    <hr>
+                    <strong>Permisos efectivos (usuario + grupos):</strong>
+                    <ul class="mt-2 mb-0 small">
+                      {% for p in perms %}
+                        <li><code>{{ p }}</code></li>
+                      {% empty %}
+                        <li class="text-muted">Sin permisos asignados.</li>
+                      {% endfor %}
+                    </ul>
+                  </div>
+                  <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            {% endwith %}
+          {% empty %}
+            <tr>
+              <td colspan="9" class="text-center text-muted py-4">No hay usuarios.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}{% endblock %}

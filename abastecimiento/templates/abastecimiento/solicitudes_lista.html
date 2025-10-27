@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+{% block title %}Solicitudes OC{% endblock %}
+{% block page_title %}Abastecimiento{% endblock %}
+{% block crumb_here %}Solicitudes{% endblock %}
+
+{% block extra_head %}
+<style>
+  :root { --extruder-orange: #ff6600; --ok:#198754; --warn:#ffc107; --danger:#dc3545; }
+
+  /* Table header style */
+  #tabla-solicitudes thead th {
+    background-color: var(--extruder-orange) !important;
+    color: #fff !important;
+    font-weight: 700;
+    background-image: none !important;
+    box-shadow: none !important;
+    border-color: rgba(0,0,0,0.06) !important;
+  }
+
+  /* Badges */
+  .badge-status-pendiente { background: var(--warn); color: #000; font-weight:600; }
+  .badge-status-aprobada { background: var(--ok); color:#fff; font-weight:600; }
+  .badge-status-rechazada { background: var(--danger); color:#fff; font-weight:600; }
+  .badge-status-oc { background: #0d6efd; color:#fff; font-weight:600; }
+
+  /* Modal detail */
+  .oc-detail-row { display:flex; gap:1rem; margin-bottom:.35rem; }
+  .oc-detail-label { min-width:140px; font-weight:600; color:#333; }
+  .oc-detail-value { color:#222; }
+
+  /* Make ID links look clickable */
+  .open-oc-link { text-decoration: underline; cursor: pointer; color: #0d6efd; }
+
+  /* Small responsive tweaks */
+  @media (max-width: 720px) {
+    .oc-detail-row { flex-direction:column; }
+    .oc-detail-label { min-width: 0; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <strong>Solicitudes de compra</strong>
+    <div>
+      <a href="{% url 'abastecimiento:solicitar_oc' %}" class="btn btn-primary btn-sm">Nueva</a>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table id="tabla-solicitudes" class="table table-sm mb-0">
+      <thead>
+        <tr>
+          <th style="width:70px">ID</th>
+          <th style="width:130px">Fecha</th>
+          <th>Solicitante</th>
+          <th>Responsable</th>
+          <th>KOPR</th>
+          <th>Nombre</th>
+          <th class="text-end" style="width:70px">Cant.</th>
+          <th style="width:70px">UD</th>
+          <th style="width:220px">Visado / Aprobación</th>
+          <th style="width:140px">Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for it in items %}
+        {# data attributes used by JS to populate modal #}
+        <tr
+          data-id="{{ it.id }}"
+          data-created-at="{{ it.created_at|date:'c' }}"
+          data-solicitante="{{ it.solicitante.get_full_name|default:it.solicitante.username }}"
+          data-responsable="{{ it.responsable.get_full_name|default:it.responsable.username }}"
+          data-kopr="{{ it.kopr }}"
+          data-nokopr="{{ it.nokopr }}"
+          data-cantidad="{{ it.cantidad }}"
+          data-ud="{{ it.ud }}"
+          data-estado="{{ it.estado }}"
+          data-approved-by="{{ it.approved_by.get_full_name|default:'' }}"
+          data-approved-at="{{ it.approved_at|date:'c' }}"
+          data-approver-comment="{{ it.approver_comment|default:'' }}"
+          data-oc-number="{{ it.oc_number|default:'' }}"
+        >
+          <td class="text-nowrap">
+            <a href="#" class="open-oc-link" data-id="{{ it.id }}">{{ it.id }}</a>
+          </td>
+          <td class="text-nowrap">{{ it.created_at|date:"Y-m-d H:i" }}</td>
+          <td>{{ it.solicitante.get_full_name|default:it.solicitante.username }}</td>
+          <td>{{ it.responsable.get_full_name|default:it.responsable.username }}</td>
+          <td><code>{{ it.kopr }}</code></td>
+          <td class="text-truncate" style="max-width:420px">{{ it.nokopr }}</td>
+          <td class="text-end">{{ it.cantidad }}</td>
+          <td>{{ it.ud }}</td>
+
+          <td>
+            {% if it.approved_by %}
+              <div><span class="badge badge-status-aprobada">Aprobado</span></div>
+              <div class="small text-muted">Por: {{ it.approved_by.get_full_name|default:it.approved_by.username }}</div>
+              <div class="small text-muted">{{ it.approved_at|date:"Y-m-d H:i" }}</div>
+              {% if it.approver_comment %}
+                <div class="small mt-1"><em>Comentario:</em> {{ it.approver_comment }}</div>
+              {% endif %}
+            {% else %}
+              <div><span class="badge badge-status-pendiente">Pendiente</span></div>
+              <div class="small text-muted">Debe ser visado por: {% if it.approver %}{{ it.approver.get_full_name|default:it.approver.username }}{% else %}Responsable{% endif %}</div>
+            {% endif %}
+          </td>
+
+          <td>
+            {% if it.oc_number %}
+              <span class="badge badge-status-oc">OC creada</span>
+            {% elif it.estado == "APROBADA" %}
+              <span class="badge badge-status-aprobada">Aprobada</span>
+            {% elif it.estado == "RECHAZADA" %}
+              <span class="badge badge-status-rechazada">Rechazada</span>
+            {% else %}
+              <span class="badge badge-status-pendiente">Pendiente</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+          <tr><td colspan="10" class="text-center text-muted py-3">Sin solicitudes</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal: Detalle de la solicitud / OC -->
+<div class="modal fade" id="modalSolicitudDetalle" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Detalle solicitud <span id="modal-solicitud-id"></span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div id="modal-detalle-visado" class="mb-3">
+          <h6>Visado / Aprobación</h6>
+          <div class="oc-detail-row"><div class="oc-detail-label">Estado</div><div class="oc-detail-value" id="det-estado"></div></div>
+          <div class="oc-detail-row"><div class="oc-detail-label">Aprobado por</div><div class="oc-detail-value" id="det-approved-by"></div></div>
+          <div class="oc-detail-row"><div class="oc-detail-label">Fecha aprobación</div><div class="oc-detail-value" id="det-approved-at"></div></div>
+          <div class="oc-detail-row"><div class="oc-detail-label">Comentario aprobador</div><div class="oc-detail-value" id="det-approver-comment"></div></div>
+        </div>
+
+        <div id="modal-detalle-oc" class="mb-3">
+          <h6>Orden de Compra (OC)</h6>
+          <div class="oc-detail-row"><div class="oc-detail-label">OC Nº</div><div class="oc-detail-value" id="det-oc-number"></div></div>
+          <div class="oc-detail-row"><div class="oc-detail-label">Estado OC</div><div class="oc-detail-value" id="det-oc-state"></div></div>
+        </div>
+
+        <div id="modal-detalle-linea">
+          <h6>Datos de la solicitud</h6>
+          <div class="oc-detail-row"><div class="oc-detail-label">Solicitante</div><div class="oc-detail-value" id="det-solicitante"></div></div>
+          <div class="oc-detail-row"><div class="oc-detail-label">Responsable</div><div class="oc-detail-value" id="det-responsable"></div></div>
+          <div class="oc-detail-row"><div class="oc-detail-label">Código</div><div class="oc-detail-value" id="det-kopr"></div></div>
+          <div class="oc-detail-row"><div class="oc-detail-label">Nombre</div><div class="oc-detail-value" id="det-nokopr"></div></div>
+          <div class="oc-detail-row"><div class="oc-detail-label">Cantidad</div><div class="oc-detail-value" id="det-cantidad"></div></div>
+          <div class="oc-detail-row"><div class="oc-detail-label">UD</div><div class="oc-detail-value" id="det-ud"></div></div>
+          <div class="oc-detail-row"><div class="oc-detail-label">Creada</div><div class="oc-detail-value" id="det-created-at"></div></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <a id="link-ver-oc" class="btn btn-primary d-none" target="_blank" rel="noopener">Abrir OC</a>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+/*
+  Behavior:
+  - Clicking on ID link opens modal only if request is authorized and OC was created (oc_number present).
+  - Otherwise shows a small alert explaining its status (pending visado or not yet OC creada).
+  - Modal is populated from row data- attributes (no extra request needed).
+  - If oc_number present, "Abrir OC" button shown (link optional if URL pattern known).
+*/
+
+/* Helpers */
+const $ = (s, p=document) => p.querySelector(s);
+const $$ = (s, p=document) => Array.from((p||document).querySelectorAll(s));
+
+function isoToLocalString(iso){
+  if(!iso) return '';
+  try{
+    const d = new Date(iso);
+    if(isNaN(d)) return iso;
+    return d.toLocaleString();
+  }catch(e){ return iso; }
+}
+
+/* Open modal with details */
+function openDetalleModal(data){
+  $('#modal-solicitud-id').textContent = '#' + data.id;
+  $('#det-estado').textContent = data.estado || '';
+  $('#det-approved-by').textContent = data.approved_by || '—';
+  $('#det-approved-at').textContent = isoToLocalString(data.approved_at) || '—';
+  $('#det-approver-comment').textContent = data.approver_comment || '—';
+
+  $('#det-oc-number').textContent = data.oc_number || '—';
+  // OC state (we derive from presence of oc_number)
+  $('#det-oc-state').textContent = data.oc_number ? 'OC creada' : 'No creada';
+
+  $('#det-solicitante').textContent = data.solicitante || '';
+  $('#det-responsable').textContent = data.responsable || '';
+  $('#det-kopr').textContent = data.kopr || '';
+  $('#det-nokopr').textContent = data.nokopr || '';
+  $('#det-cantidad').textContent = data.cantidad || '';
+  $('#det-ud').textContent = data.ud || '';
+  $('#det-created-at').textContent = isoToLocalString(data.created_at) || '';
+
+  // If oc_number present, show "Abrir OC" button; link template may vary - adjust if you have a page for OC
+  const link = $('#link-ver-oc');
+  if(data.oc_number){
+    link.classList.remove('d-none');
+    // if you have a URL to open an OC in your system, update the href here:
+    // e.g. link.href = `/compras/oc/${encodeURIComponent(data.oc_number)}/`;
+    link.href = '#'; // placeholder; set proper URL if exists
+    link.textContent = 'Abrir OC ' + data.oc_number;
+  } else {
+    link.classList.add('d-none');
+  }
+
+  const modalEl = document.getElementById('modalSolicitudDetalle');
+  const modal = new bootstrap.Modal(modalEl);
+  modal.show();
+}
+
+/* Click handler: open modal only if authorized AND OC creada (oc_number present).
+   Otherwise show small toast/alert with info. */
+document.addEventListener('click', function(e){
+  const a = e.target.closest('.open-oc-link');
+  if(!a) return;
+  e.preventDefault();
+  const tr = a.closest('tr');
+  if(!tr) return;
+
+  const data = {
+    id: tr.dataset.id,
+    created_at: tr.dataset.createdAt || tr.dataset.createdAt /* try camel or dashed */,
+    created_at: tr.dataset.createdAt || tr.dataset.created_at || tr.getAttribute('data-created-at'),
+    solicitante: tr.dataset.solicitante,
+    responsable: tr.dataset.responsable,
+    kopr: tr.dataset.kopr,
+    nokopr: tr.dataset.nokopr,
+    cantidad: tr.dataset.cantidad,
+    ud: tr.dataset.ud,
+    estado: tr.dataset.estado,
+    approved_by: tr.dataset.approvedBy || tr.dataset.approved_by,
+    approved_at: tr.dataset.approvedAt || tr.dataset.approved_at,
+    approver_comment: tr.dataset.approverComment || tr.dataset.approver_comment || '',
+    oc_number: tr.dataset.ocNumber || tr.dataset.oc_number || ''
+  };
+
+  // Normalize keys: dataset may convert hyphens
+  // Check authorization and oc creation:
+  const isApproved = !!(data.approved_by && data.approved_by.trim());
+  const hasOC = !!(data.oc_number && data.oc_number.trim());
+
+  if(isApproved && hasOC){
+    openDetalleModal(data);
+  } else {
+    // Show informative alert (use bootstrap modal or simple alert)
+    let msg = '';
+    if(!isApproved){
+      msg = 'La solicitud aún está pendiente de visado (aprobación).';
+    } else if(!hasOC){
+      msg = 'La solicitud fue aprobada, pero la OC aún no ha sido creada por Contabilidad.';
+    } else {
+      msg = 'Estado no preparado para ver OC.';
+    }
+    // Simple toast-like feedback: use native alert or create a temporary bootstrap alert
+    showTemporaryAlert(msg, 'warning');
+  }
+});
+
+/* Temporary inline alert function (bootstrap-styled) */
+function showTemporaryAlert(message, type='info', timeout=3500){
+  const container = document.createElement('div');
+  container.innerHTML = `<div class="toast align-items-center text-bg-${type} border-0 show" role="alert" aria-live="assertive" aria-atomic="true">
+    <div class="d-flex">
+      <div class="toast-body">${escapeHtml(message)}</div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+    </div>
+  </div>`;
+  document.body.appendChild(container);
+  setTimeout(()=>{ try{ container.remove(); }catch(e){} }, timeout);
+}
+
+</script>
+{% endblock %}

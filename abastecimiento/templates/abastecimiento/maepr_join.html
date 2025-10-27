@@ -1,0 +1,157 @@
+{# templates/abastecimiento/maepr_join.html #}
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Productos{% endblock %}
+{% block page_title %}Abastecimiento{% endblock %}
+{% block crumb_here %}Productos{% endblock %}
+
+{% block extra_css %}
+<link href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+<link href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css" rel="stylesheet">
+<style>
+  :root{ --brand:#ff6600; --brand-dark:#e65500; --btn-text:#fff;
+         --tbl-head-bg:var(--brand); --tbl-head-fg:#fff;
+         --tbl-border:rgba(0,0,0,.08); --tbl-stripe:rgba(0,0,0,.03); --tbl-hover:rgba(0,0,0,.05); }
+  html[data-bs-theme="dark"]{
+    --brand:#ff7a1a; --brand-dark:#ff6a00; --btn-text:#fff;
+    --tbl-head-bg:#2a2a2a; --tbl-head-fg:#ffd5b3;
+    --tbl-border:rgba(255,255,255,.12); --tbl-stripe:rgba(255,255,255,.04); --tbl-hover:rgba(255,255,255,.07);
+  }
+
+  .toolbar .form-control,.toolbar .form-select{height:32px;padding:.25rem .5rem}
+  .toolbar .btn{height:32px;padding:.25rem .5rem}
+
+  /* Tablas uniformes: encabezado con color, cuerpo neutro */
+  .table{border-color:var(--tbl-border)}
+  .table > :not(caption) > * > *{border-color:var(--tbl-border);vertical-align:middle}
+  .table.table-striped > tbody > tr:nth-of-type(odd) > *{background-color:var(--tbl-stripe)}
+  .table tbody tr:hover > *{background-color:var(--tbl-hover)}
+  .table thead th{
+    background-color:var(--tbl-head-bg)!important; color:var(--tbl-head-fg)!important;
+    border-color:var(--tbl-border)!important; font-weight:700; background-image:none!important; box-shadow:none!important;
+    position:sticky; top:0; z-index:2;
+  }
+  .table-responsive{max-height:65vh; overflow:auto}
+
+  /* DataTables UI */
+  .dataTables_wrapper .dt-top,.dataTables_wrapper .dt-bottom{gap:.75rem}
+  .dataTables_wrapper .dataTables_filter input{border-color:var(--tbl-border)}
+  .dataTables_wrapper .dataTables_paginate .page-item.active .page-link{
+    background-color:var(--brand); border-color:var(--brand); color:#fff;
+  }
+
+  /* Botonera DataTables */
+  .dt-buttons{display:flex;flex-wrap:wrap;gap:.375rem}
+  .dt-buttons .btn-dt{
+    --bs-btn-color:var(--btn-text); --bs-btn-bg:var(--brand); --bs-btn-border-color:var(--brand);
+    --bs-btn-hover-color:var(--btn-text); --bs-btn-hover-bg:var(--brand-dark); --bs-btn-hover-border-color:var(--brand-dark);
+    --bs-btn-active-bg:var(--brand-dark); --bs-btn-active-border-color:var(--brand-dark); --bs-btn-focus-shadow-rgb:255,102,0;
+  }
+  .dt-buttons .btn-dt-outline{background:transparent;color:var(--brand);border-color:var(--brand)}
+  .dt-buttons .btn-dt-outline:hover,.dt-buttons .btn-dt-outline:focus,.dt-buttons .btn-dt-outline:active,
+  .dt-buttons .btn-dt-outline.dt-button-active{background-color:var(--brand)!important;border-color:var(--brand)!important;color:var(--btn-text)!important}
+  html[data-bs-theme="dark"] .dt-buttons .btn-dt-outline{color:#ffd5b3;border-color:#ffa366}
+
+  /* Menú de colección */
+  .dt-button-collection .dropdown-menu{display:block;position:static;float:none}
+  .dt-button-collection .dt-button{display:block;width:100%;text-align:left;color:var(--brand)}
+  html[data-bs-theme="dark"] .dt-button-collection .dt-button{color:#ffa366}
+  .dt-button-collection .dt-button:hover{background-color:rgba(255,102,0,.08)!important}
+  .dt-button-collection .dt-button.active,.dt-button-collection .dt-button:active{background-color:rgba(255,102,0,.15)!important}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+  <div class="card">
+    <div class="card-header">
+      <div class="toolbar d-flex flex-wrap gap-2 align-items-end">
+        <div>
+          <label class="form-label mb-1 small">Registros</label>
+          <input class="form-control form-control-sm" type="number" min="1" max="500" name="limit"
+                 value="{{ limit|default:50 }}" form="flt">
+        </div>
+        <div>
+          <label class="form-label mb-1 small">Prefijos</label>
+          <input class="form-control form-control-sm" name="prefixes"
+                 value="{{ prefixes|default:'PF,MP,IN,EN' }}" placeholder="PF,MP,IN,EN" form="flt">
+        </div>
+        <div class="flex-grow-1" style="min-width:200px">
+          <label class="form-label mb-1 small">Texto</label>
+          <input class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="Buscar por código o nombre"
+                 form="flt">
+        </div>
+        <div class="ms-auto">
+          <form id="flt" method="get">
+            <button class="btn btn-primary btn-sm" type="submit">
+              <i class="bi bi-funnel"></i> Filtrar
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-body">
+      <div class="table-responsive">
+        <table id="dt-maepr" class="table table-striped table-hover table-sm mb-0" style="width:100%">
+          <thead>
+            <tr>{% for c in cols %}<th>{{ c }}</th>{% endfor %}</tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>{% for v in row %}<td>{{ v|default_if_none:"" }}</td>{% endfor %}</tr>
+            {% empty %}
+              <tr><td class="text-center text-muted py-3" colspan="{{ cols|length }}">Sin datos</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap5.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.colVis.min.js"></script>
+
+<script>
+  (function () {
+    const $t = $('#dt-maepr'); if (!$t.length) return;
+
+    $t.DataTable({
+      dom:'<"dt-top d-flex flex-wrap justify-content-between align-items-center mb-2"Bf>rt<"dt-bottom d-flex flex-wrap justify-content-between align-items-center mt-2"lip>',
+      buttons:[
+        { extend:'copy',   text:'<i class="bi bi-clipboard-check"></i> Copiar',   className:'btn btn-dt btn-sm' },
+        { extend:'csv',    text:'<i class="bi bi-filetype-csv"></i> CSV',         className:'btn btn-dt-outline btn-sm' },
+        { extend:'excel',  text:'<i class="bi bi-file-earmark-excel"></i> Excel', className:'btn btn-dt-outline btn-sm' },
+        { extend:'pdf',    text:'<i class="bi bi-file-earmark-pdf"></i> PDF',     className:'btn btn-dt-outline btn-sm' },
+        { extend:'print',  text:'<i class="bi bi-printer"></i> Imprimir',         className:'btn btn-dt-outline btn-sm' },
+        {
+          extend:'collection',
+          text:'<i class="bi bi-columns-gap"></i> Visibilidad',
+          className:'btn btn-dt-outline btn-sm dropdown-toggle',
+          autoClose:false,
+          buttons:['columnsToggle']
+        }
+      ],
+      language:{ url:'https://cdn.datatables.net/plug-ins/1.13.7/i18n/es-ES.json' },
+      pageLength:25,
+      lengthMenu:[10,25,50,100],
+      order:[],
+      responsive:true
+    });
+  })();
+</script>
+{% endblock %}

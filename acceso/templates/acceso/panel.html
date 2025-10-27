@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Acceso · Panel{% endblock %}
+{% block page_title %}Acceso de Camiones{% endblock %}
+{% block crumb_here %}Acceso{% endblock %}
+
+{% block content %}
+<section class="content" data-bs-theme="light">
+  <div class="container-fluid">
+
+    <!-- SweetAlert2 (CDN) para toasts opcionales -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <!-- Mensajes Django -->
+    {% if messages %}
+      <div class="mt-2">
+        {% for message in messages %}
+          <div class="alert alert-{{ message.tags|default:"info" }} mb-2" role="alert">
+            {{ message }}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="card shadow-sm mb-3">
+      <div class="card-header bg-primary text-white py-2">
+        <strong>Registrar ENTRADA</strong>
+      </div>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="card-body">
+          <div class="row g-3">
+
+            <!-- Fecha/Hora ingreso visibles y escondidas ISO -->
+            <div class="col-md-3">
+              <label class="form-label">Fecha ingreso</label>
+              <div class="form-control-plaintext bg-light border rounded px-2">
+                {{ now_pretty }}
+              </div>
+              <input type="hidden" name="fecha_ingreso" value="{{ now_date_iso }}">
+            </div>
+
+            <div class="col-md-3">
+              <label class="form-label">Hora ingreso</label>
+              <div class="form-control-plaintext bg-light border rounded px-2">
+                {{ now_time_iso }}
+              </div>
+              <input type="hidden" name="hora_ingreso" value="{{ now_time_iso }}">
+            </div>
+
+            <div class="col-md-3">
+              <label class="form-label">Tipo movimiento</label>
+              <select class="form-select" name="tipo_movimiento" id="tipo_mov" required>
+                <option value="" selected disabled>-- Seleccionar --</option>
+                {% for val, label in tipos_mov %}
+                  <option value="{{ val }}">{{ label }}</option>
+                {% endfor %}
+              </select>
+              <div class="form-text">MP requiere “Doc. Ingreso”.</div>
+            </div>
+
+            <div class="col-md-3">
+              <label class="form-label">Doc. Ingreso</label>
+              <input type="text" class="form-control" name="doc_ingreso" id="doc_ingreso" placeholder="Guía/factura MP">
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label">Empresa</label>
+              <input type="text" class="form-control" name="empresa" required>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label">Nombre chofer</label>
+              <input type="text" class="form-control" name="nombre_chofer" required>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label">Patente (PPU)</label>
+              <input type="text" class="form-control" name="ppu" id="ppu" placeholder="AA1234" required>
+            </div>
+
+            <div class="col-md-2">
+              <label class="form-label">País doc.</label>
+              <select class="form-select" name="pais_doc" id="pais_doc">
+                {% for code, label in paises %}
+                  <option value="{{ code }}" {% if code == "CL" %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-2">
+              <label class="form-label">Tipo doc.</label>
+              <select class="form-select" name="tipo_doc" id="tipo_doc">
+                {% for code, label in tipos_doc %}
+                  <option value="{{ code }}" {% if code == "RUT" %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              <div class="form-text" id="ayuda-tipo-doc">Según país</div>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label">N° documento</label>
+              <input type="text" class="form-control" name="num_doc" id="num_doc" required>
+            </div>
+
+            <div class="col-md-12">
+              <label class="form-label">Observaciones</label>
+              <textarea name="observaciones" class="form-control" rows="2"></textarea>
+            </div>
+
+          </div>
+        </div>
+        <div class="card-footer text-end">
+          <button class="btn btn-success">
+            <i class="bi bi-box-arrow-in-right"></i> Registrar entrada
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="card-header bg-secondary text-white py-2">
+        <strong>Registros ABIERTOS</strong>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>ID</th>
+                <th>PPU</th>
+                <th>Tipo</th>
+                <th>Empresa</th>
+                <th>Chofer</th>
+                <th>Ingreso</th>
+                <th>Doc. Ingreso</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in abiertos %}
+                <tr>
+                  <td>{{ r.id }}</td>
+                  <td class="fw-semibold">{{ r.ppu }}</td>
+                  <td>{{ r.get_tipo_movimiento_display }}</td>
+                  <td>{{ r.empresa }}</td>
+                  <td>{{ r.nombre_chofer }}</td>
+                  <td>{{ r.fecha_ingreso }} {{ r.hora_ingreso|time:"H:i" }}</td>
+                  <td>{{ r.doc_ingreso|default:"—" }}</td>
+                  <td class="text-end">
+                    <button
+                      class="btn btn-outline-primary btn-sm"
+                      data-bs-toggle="modal"
+                      data-bs-target="#salidaModal"
+                      data-id="{{ r.id }}"
+                      data-ppu="{{ r.ppu }}"
+                      data-tipo="{{ r.tipo_movimiento }}"
+                    >
+                      Registrar salida
+                    </button>
+                  </td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="8" class="text-center text-muted py-3">Sin registros abiertos</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- =========================
+     MODAL: Registrar Salida
+     ========================= -->
+<div class="modal fade" id="salidaModal" tabindex="-1" aria-labelledby="salidaModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <form method="post" action="{% url 'acceso:registrar_salida' %}" class="modal-content">
+      {% csrf_token %}
+      <div class="modal-header">
+        <h5 class="modal-title" id="salidaModalLabel">Registrar salida</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" name="registro_id" id="salida-registro-id">
+        <div class="mb-2">
+          <div class="small text-muted">Patente</div>
+          <div id="salida-ppu" class="fw-semibold"></div>
+        </div>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">Fecha salida</label>
+            <input type="date" class="form-control" name="fecha_salida" value="{{ now_date_iso }}" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Hora salida</label>
+            <input type="time" class="form-control" name="hora_salida" value="{{ now_time_iso }}" required>
+          </div>
+          <div class="col-12">
+            <label class="form-label">Doc. Salida</label>
+            <input type="text" class="form-control" name="doc_salida" id="doc_salida_modal" placeholder="N° pesaje (vacío) / N° ruta (cargado)">
+            <div class="form-text" id="ayuda-doc-salida">Requerido si el tipo es “Vacío” o “Cargado”.</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary">Guardar salida</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  // Datos de apoyo desde el servidor
+  const DOCS_POR_PAIS = {{ docs_por_pais_json|safe }};
+  const TIPOS_REQ_DOC_INGRESO = new Set({{ requiere_doc_ingreso_json|safe }});
+  const TIPOS_REQ_DOC_SALIDA  = new Set({{ requiere_doc_salida_json|safe }});
+
+  // Vincular país -> tipos doc disponibles (si quieres limitar dinámicamente)
+  const paisSelect = document.getElementById("pais_doc");
+  const tipoDocSelect = document.getElementById("tipo_doc");
+  const tipoMovSelect = document.getElementById("tipo_mov");
+  const docIngresoInput = document.getElementById("doc_ingreso");
+
+  function actualizarTiposDoc() {
+    const pais = paisSelect.value || "";
+    const permitidos = DOCS_POR_PAIS[pais] || DOCS_POR_PAIS[""] || [];
+    // Mostrar/ocultar opciones de tipo_doc
+    [...tipoDocSelect.options].forEach(opt => {
+      if (!opt.value) return;
+      opt.hidden = permitidos.length ? !permitidos.includes(opt.value) : false;
+    });
+    // Si el seleccionado actual queda oculto, cambia al primero permitido
+    if (tipoDocSelect.selectedOptions[0]?.hidden) {
+      const primero = [...tipoDocSelect.options].find(o => !o.hidden);
+      if (primero) primero.selected = true;
+    }
+  }
+
+  function actualizarDocIngresoRequerido() {
+    const tipo = (tipoMovSelect.value || "").toUpperCase();
+    if (TIPOS_REQ_DOC_INGRESO.has(tipo)) {
+      docIngresoInput.required = true;
+      docIngresoInput.placeholder = "Obligatorio para este movimiento";
+    } else {
+      docIngresoInput.required = false;
+      docIngresoInput.placeholder = "Guía/factura MP";
+    }
+  }
+
+  paisSelect?.addEventListener("change", actualizarTiposDoc);
+  tipoMovSelect?.addEventListener("change", actualizarDocIngresoRequerido);
+
+  // Init
+  actualizarTiposDoc();
+  actualizarDocIngresoRequerido();
+
+  // Modal salida: setea datos desde botón
+  const salidaModal = document.getElementById('salidaModal');
+  salidaModal.addEventListener('show.bs.modal', function (event) {
+    const btn = event.relatedTarget;
+    const id  = btn.getAttribute('data-id');
+    const ppu = btn.getAttribute('data-ppu');
+    const tipo = (btn.getAttribute('data-tipo') || "").toUpperCase();
+
+    document.getElementById('salida-registro-id').value = id;
+    document.getElementById('salida-ppu').textContent = ppu;
+
+    // Ayuda Doc. Salida según tipo
+    const ayuda = document.getElementById("ayuda-doc-salida");
+    if (TIPOS_REQ_DOC_SALIDA.has(tipo)) {
+      ayuda.textContent = "Requerido si el tipo es “Vacío” o “Cargado”.";
+    } else {
+      ayuda.textContent = "Opcional para este tipo de movimiento.";
+    }
+  });
+</script>
+{% endblock %}

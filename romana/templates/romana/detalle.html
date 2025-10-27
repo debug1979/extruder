@@ -1,0 +1,106 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Romana – Folio {{ cab.folio }}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="{% static 'css/bootstrap.min.css' %}" rel="stylesheet">
+  <style>
+    .peso-vivo {font-size:56px;font-weight:800;text-align:center;background:#eefaf0;border:2px solid #ccead5;border-radius:10px;padding:.3rem;}
+    .kpi {font-size:20px}
+  </style>
+</head>
+<body class="container py-3">
+  <div class="d-flex justify-content-between align-items-center">
+    <h4>Folio {{ cab.folio }} – {{ cab.ppu }} ({{ cab.modo }} – {{ cab.ejes_requeridos }} eje(s))</h4>
+    <a href="{% url 'romana:dashboard' %}" class="btn btn-secondary btn-sm">Volver</a>
+  </div>
+  <div class="row g-3 mt-1">
+    <div class="col-md-3">
+      <div id="pesoVivo" class="peso-vivo">0</div>
+      <div class="text-center"><small id="pesoHora">—</small></div>
+    </div>
+    <div class="col-md-9">
+      <div class="row text-center">
+        <div class="col kpi">
+          <div class="text-muted">Entrada total</div>
+          <div class="fw-bold">{{ cab.entrada_total_kg|default:"—" }} kg</div>
+        </div>
+        <div class="col kpi">
+          <div class="text-muted">Salida total</div>
+          <div class="fw-bold">{{ cab.salida_total_kg|default:"—" }} kg</div>
+        </div>
+        <div class="col kpi">
+          <div class="text-muted">Neto</div>
+          <div class="fw-bold">{{ cab.neto_kg|default:"—" }} kg</div>
+        </div>
+        <div class="col kpi">
+          <div class="text-muted">Estado</div>
+          <div class="fw-bold">{{ cab.estado }}</div>
+        </div>
+      </div>
+
+      <hr>
+      <form method="post" action="{% url 'romana:agregar_captura' cab.folio %}" class="row g-2">
+        {% csrf_token %}
+        <div class="col-12 col-md-3">{{ form.momento }}</div>
+        <div class="col-12 col-md-2">{{ form.eje_n }}</div>
+        <div class="col-12 col-md-3">{{ form.peso }}</div>
+        <div class="col-12 col-md-4">
+          <button class="btn btn-primary">Agregar / Actualizar con peso actual</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <hr>
+  <div class="row">
+    <div class="col-md-6">
+      <h5>Entrada ({{ cab.detalles.filter(momento='entrada').count }}/{{ cab.ejes_requeridos }})</h5>
+      <table class="table table-sm table-bordered">
+        <thead><tr><th>Eje</th><th>Peso (kg)</th><th>Hora</th></tr></thead>
+        <tbody>
+          {% for d in cab.detalles.all %}
+            {% if d.momento == 'entrada' %}
+              <tr><td>{{ d.eje_n }}</td><td>{{ d.peso_kg }}</td><td>{{ d.ts|date:"H:i:s" }}</td></tr>
+            {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="col-md-6">
+      <h5>Salida ({{ cab.detalles.filter(momento='salida').count }}/{{ cab.ejes_requeridos }})</h5>
+      <table class="table table-sm table-bordered">
+        <thead><tr><th>Eje</th><th>Peso (kg)</th><th>Hora</th></tr></thead>
+        <tbody>
+          {% for d in cab.detalles.all %}
+            {% if d.momento == 'salida' %}
+              <tr><td>{{ d.eje_n }}</td><td>{{ d.peso_kg }}</td><td>{{ d.ts|date:"H:i:s" }}</td></tr>
+            {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if cab.estado == 'completo' %}
+    <div class="alert alert-success mt-3">Pesaje cerrado automáticamente. Neto: <b>{{ cab.neto_kg }}</b> kg.</div>
+  {% else %}
+    <div class="alert alert-warning mt-3">Completa {{ cab.ejes_requeridos }} ejes en Entrada y Salida para cerrar.</div>
+  {% endif %}
+
+  <script>
+    const urlLast = "{% url 'romana:api_last' cab.balanza.codigo %}";
+    async function poll(){
+      try{
+        const r = await fetch(urlLast,{cache:"no-store"});
+        const j = await r.json();
+        document.getElementById('pesoVivo').textContent = j.peso ?? 0;
+        document.getElementById('pesoHora').textContent = j.at ? new Date(j.at).toLocaleTimeString() : "—";
+      }catch(e){}
+      setTimeout(poll, 800);
+    } poll();
+  </script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Home | Intranet{% endblock %}
+{% block nav_home_active %} active{% endblock %}
+{% block page_title %}Panel principal{% endblock %}
+{% block crumb_here %}Home{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-12 col-lg-4">
+    <div class="card h-100">
+      <div class="card-header border-0">
+        <h5 class="card-title mb-0">Mi perfil</h5>
+      </div>
+      <div class="card-body d-flex align-items-center gap-3">
+        {% if request.user.perfil.foto %}
+          <img src="{{ request.user.perfil.foto.url }}" class="rounded-circle shadow" alt="Foto"
+               style="width:72px; height:72px; object-fit:cover;">
+        {% else %}
+          <div class="rounded-circle d-inline-flex align-items-center justify-content-center shadow"
+               style="width:72px;height:72px;background:#0d6efd;color:#fff;font-weight:700;">
+            {{ request.user.get_short_name|default:request.user.username|first|upper }}
+          </div>
+        {% endif %}
+        <div>
+          <div class="fw-bold fs-5">{{ request.user.get_full_name|default:request.user.username }}</div>
+          <div class="text-body-secondary">{{ request.user.email }}</div>
+          <div class="mt-2">
+            <span class="badge text-bg-{{ request.user.is_staff|yesno:'primary,secondary' }}">
+              {{ request.user.is_staff|yesno:"Staff,Usuario" }}
+            </span>
+            {% if request.user.is_superuser %}
+              <span class="badge text-bg-danger">Superuser</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      <div class="card-footer d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'usuario_editar' request.user.id %}" data-loader>
+          <i class="bi bi-pencil-square me-1"></i> Editar mi usuario
+        </a>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'usuario_lista' %}" data-loader>
+          <i class="bi bi-people me-1"></i> Ver usuarios
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-8">
+    <div class="card h-100">
+      <div class="card-header border-0 d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0">Usuarios</h5>
+        <small class="text-body-secondary">Gestión rápida</small>
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12 col-sm-6 col-xl-4">
+            <div class="small-box text-bg-primary">
+              <div class="inner">
+                <h3 class="mb-2">Nuevo</h3>
+                <p>Crear usuario</p>
+              </div>
+              <div class="icon"><i class="bi bi-person-plus"></i></div>
+              {% if perms.usuario.add_usuario %}
+                <a href="{% url 'usuario_crear' %}" class="small-box-footer" data-loader>
+                  Ir <i class="bi bi-arrow-right-short"></i>
+                </a>
+              {% else %}
+                <span class="small-box-footer disabled">Sin permiso</span>
+              {% endif %}
+            </div>
+          </div>
+          <div class="col-12 col-sm-6 col-xl-4">
+            <div class="small-box text-bg-success">
+              <div class="inner"><h3 class="mb-2">Lista</h3><p>Usuarios</p></div>
+              <div class="icon"><i class="bi bi-people"></i></div>
+              <a href="{% url 'usuario_lista' %}" class="small-box-footer" data-loader>
+                Ver <i class="bi bi-arrow-right-short"></i>
+              </a>
+            </div>
+          </div>
+          <div class="col-12 col-sm-6 col-xl-4">
+            <div class="small-box text-bg-warning">
+              <div class="inner"><h3 class="mb-2">Editar</h3><p>Mi usuario</p></div>
+              <div class="icon"><i class="bi bi-person-gear"></i></div>
+              <a href="{% url 'usuario_editar' request.user.id %}" class="small-box-footer" data-loader>
+                Abrir <i class="bi bi-arrow-right-short"></i>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <hr class="my-3">
+
+        <div class="row g-3">
+          <div class="col-12 col-md-6 col-xl-3">
+            <div class="info-box">
+              <span class="info-box-icon text-bg-secondary shadow-sm"><i class="bi bi-door-open"></i></span>
+              <div class="info-box-content"><span class="info-box-text">Acceso</span><span class="info-box-number">Camiones</span></div>
+            </div>
+          </div>
+          <div class="col-12 col-md-6 col-xl-3">
+            <div class="info-box">
+              <span class="info-box-icon text-bg-secondary shadow-sm"><i class="bi bi-gear-fill"></i></span>
+              <div class="info-box-content"><span class="info-box-text">Producción</span><span class="info-box-number">Órdenes</span></div>
+            </div>
+          </div>
+          <div class="col-12 col-md-6 col-xl-3">
+            <div class="info-box">
+              <span class="info-box-icon text-bg-secondary shadow-sm"><i class="bi bi-shield-check"></i></span>
+              <div class="info-box-content"><span class="info-box-text">Calidad</span><span class="info-box-number">Checks</span></div>
+            </div>
+          </div>
+          <div class="col-12 col-md-6 col-xl-3">
+            <div class="info-box">
+              <span class="info-box-icon text-bg-secondary shadow-sm"><i class="bi bi-truck"></i></span>
+              <div class="info-box-content"><span class="info-box-text">Logística</span><span class="info-box-number">Movimientos</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="alert alert-info mb-0">
+          Estos módulos se activarán cuando agregues sus rutas y vistas. Por ahora son accesos rápidos visuales.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-12 col-md-6 col-xl-3">
+    <div class="info-box">
+      <span class="info-box-icon text-bg-primary shadow-sm"><i class="bi bi-person-badge"></i></span>
+      <div class="info-box-content">
+        <span class="info-box-text">Usuarios activos</span>
+        <span class="info-box-number">{{ usuarios_activos|default:"—" }}</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-md-6 col-xl-3">
+    <div class="info-box">
+      <span class="info-box-icon text-bg-success shadow-sm"><i class="bi bi-unlock"></i></span>
+      <div class="info-box-content"><span class="info-box-text">Sesión</span><span class="info-box-number">Conectado</span></div>
+    </div>
+  </div>
+  <div class="col-12 col-md-6 col-xl-3">
+    <div class="info-box">
+      <span class="info-box-icon text-bg-warning shadow-sm"><i class="bi bi-clock-history"></i></span>
+      <div class="info-box-content">
+        <span class="info-box-text">Último login</span>
+        <span class="info-box-number">{{ request.user.last_login|date:"d/m/Y H:i" }}</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-md-6 col-xl-3">
+    <div class="info-box">
+      <span class="info-box-icon text-bg-danger shadow-sm"><i class="bi bi-exclamation-triangle"></i></span>
+      <div class="info-box-content"><span class="info-box-text">Alertas</span><span class="info-box-number">0</span></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Registros de Camiones{% endblock %}
+
+{% block content_header %}
+<div class="content-header">
+  <div class="container-fluid">
+    <div class="row mb-2">
+      <div class="col-sm-6">
+        <h1 class="m-0">Registros de Camiones</h1>
+      </div>
+      <div class="col-sm-6">
+        <ol class="breadcrumb float-sm-right">
+          <li class="breadcrumb-item"><a href="/">Inicio</a></li>
+          <li class="breadcrumb-item active">Registros</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock content_header %}
+
+{% block content %}
+<section class="content">
+  <div class="container-fluid">
+
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0">Listado</h3>
+        <div class="card-tools">
+          <a class="btn btn-primary btn-sm" href="{% url 'crear_registro' %}">
+            <i class="fas fa-plus"></i> Nuevo registro
+          </a>
+        </div>
+      </div>
+
+      <div class="card-body table-responsive p-0">
+        <table class="table table-hover table-striped table-sm mb-0">
+          <thead class="thead-light">
+            <tr>
+              <th>Fecha</th>
+              <th>Hora</th>
+              <th>Tipo</th>
+              <th>Empresa</th>
+              <th>Chofer</th>
+              <th>País</th>
+              <th>Tipo Doc</th>
+              <th>N° Doc</th>
+              <th>PPU</th>
+              <th>Doc Ing.</th>
+              <th>Doc Sal.</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in registros %}
+            <tr>
+              <td>{{ r.fecha_ingreso }}</td>
+              <td>{{ r.hora_ingreso }}</td>
+              <td>{{ r.get_tipo_movimiento_display }}</td>
+              <td>{{ r.empresa }}</td>
+              <td>{{ r.nombre_chofer }}</td>
+              <td>{{ r.pais_doc }}</td>
+              <td>{{ r.tipo_doc }}</td>
+              <td>{{ r.num_doc }}</td>
+              <td>{{ r.ppu }}</td>
+              <td>{{ r.doc_ingreso|default:"-" }}</td>
+              <td>{{ r.doc_salida|default:"-" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="11" class="text-center text-muted p-4">Sin datos</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if is_paginated %}
+      <div class="card-footer clearfix">
+        <ul class="pagination pagination-sm m-0 float-right">
+          {% if page_obj.has_previous %}
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">«</a></li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">«</span></li>
+          {% endif %}
+
+          {% for i in paginator.page_range %}
+            {% if page_obj.number == i %}
+              <li class="page-item active"><span class="page-link">{{ i }}</span></li>
+            {% elif i > page_obj.number|add:'-3' and i < page_obj.number|add:'3' %}
+              <li class="page-item"><a class="page-link" href="?page={{ i }}">{{ i }}</a></li>
+            {% endif %}
+          {% endfor %}
+
+          {% if page_obj.has_next %}
+            <li class="page-item"><a cl

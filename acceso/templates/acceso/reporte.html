@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Acceso · Reporte{% endblock %}
+{% block page_title %}Reporte de Entradas/Salidas de Camiones{% endblock %}
+{% block crumb_here %}Reporte{% endblock %}
+
+{% block content %}
+<section class="content" data-bs-theme="light">
+  <div class="container-fluid">
+
+    <!-- Filtros -->
+    <div class="card mb-3">
+      <div class="card-header">
+        <strong>Filtros</strong>
+      </div>
+      <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+          <div class="col-sm-3">
+            <label class="form-label">Desde</label>
+            <input type="date" name="fecha_desde" value="{{ fecha_desde }}" class="form-control"/>
+          </div>
+          <div class="col-sm-3">
+            <label class="form-label">Hasta</label>
+            <input type="date" name="fecha_hasta" value="{{ fecha_hasta }}" class="form-control"/>
+          </div>
+          <div class="col-sm-3">
+            <label class="form-label">Tipo movimiento</label>
+            <select name="tipo_movimiento" class="form-select">
+              <option value="">(Todos)</option>
+              {% for code,label in tipos_mov %}
+                <option value="{{ code }}" {% if code == tipo_seleccionado %}selected{% endif %}>
+                  {{ label }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-3">
+            <label class="form-label">Empresa (contiene)</label>
+            <input type="text" name="empresa" value="{{ empresa_q }}" class="form-control" placeholder="Empresa"/>
+          </div>
+          <div class="col-sm-3">
+            <label class="form-label">PPU (contiene)</label>
+            <input type="text" name="ppu" value="{{ ppu_q }}" class="form-control" placeholder="Patente"/>
+          </div>
+          <div class="col-sm-3">
+            <button class="btn btn-primary mt-3">Aplicar</button>
+            <a href="{% url 'acceso:reporte' %}" class="btn btn-outline-secondary mt-3">Limpiar</a>
+            <a href="{% url 'acceso:panel' %}" class="btn btn-outline-dark mt-3">Volver a Panel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="row g-3 mb-3">
+      <div class="col-md-4">
+        <div class="card h-100">
+          <div class="card-body text-center">
+            <div class="text-muted small">Entradas</div>
+            <div class="display-6 fw-bold">{{ total_entradas }}</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100">
+          <div class="card-body text-center">
+            <div class="text-muted small">Salidas</div>
+            <div class="display-6 fw-bold">{{ total_salidas }}</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100">
+          <div class="card-body text-center">
+            <div class="text-muted small">Abiertos (sin salida)</div>
+            <div class="display-6 fw-bold">{{ total_abiertos }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gráficos -->
+    <div class="row g-3 mb-4">
+      <div class="col-lg-8">
+        <div class="card h-100">
+          <div class="card-header"><strong>Entradas vs Salidas por día</strong></div>
+          <div class="card-body">
+            <canvas id="chartLine" height="120"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="card h-100">
+          <div class="card-header"><strong>Distribución por Tipo</strong></div>
+          <div class="card-body">
+            <canvas id="chartPie" height="120"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top empresas -->
+    <div class="card mb-4">
+      <div class="card-header"><strong>Top empresas (por registros en el rango)</strong></div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-striped mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>#</th>
+                <th>Empresa</th>
+                <th class="text-end">Registros</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in top_empresas %}
+              <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>{{ r.empresa }}</td>
+                <td class="text-end">{{ r.c }}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="3" class="text-center text-muted">Sin datos</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabla de registros -->
+    <div class="card">
+      <div class="card-header"><strong>Registros (máx. 200)</strong></div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover table-sm mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>ID</th>
+                <th>Fecha Ingreso</th>
+                <th>Hora Ingreso</th>
+                <th>Tipo</th>
+                <th>Empresa</th>
+                <th>PPU</th>
+                <th>Fecha Salida</th>
+                <th>Hora Salida</th>
+                <th>Doc Ingreso</th>
+                <th>Doc Salida</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for reg in registros %}
+              <tr>
+                <td>{{ reg.id }}</td>
+                <td>{{ reg.fecha_ingreso }}</td>
+                <td>{{ reg.hora_ingreso }}</td>
+                <td>{{ reg.get_tipo_movimiento_display }}</td>
+                <td>{{ reg.empresa }}</td>
+                <td>{{ reg.ppu }}</td>
+                <td>{{ reg.fecha_salida|default:"—" }}</td>
+                <td>{{ reg.hora_salida|default:"—" }}</td>
+                <td>{{ reg.doc_ingreso|default:"—" }}</td>
+                <td>{{ reg.doc_salida|default:"—" }}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="10" class="text-center text-muted">Sin resultados</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+<!-- Datos para JS (escape seguro) -->
+<script>
+  const CHART_DATA = JSON.parse('{{ chart_data_json|escapejs }}');
+
+  // Línea Entradas vs Salidas
+  const ctxLine = document.getElementById('chartLine').getContext('2d');
+  new Chart(ctxLine, {
+    type: 'line',
+    data: {
+      labels: CHART_DATA.labels,
+      datasets: [
+        { label: 'Entradas', data: CHART_DATA.entradas, tension: 0.2 },
+        { label: 'Salidas',  data: CHART_DATA.salidas,  tension: 0.2 }
+      ]
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        x: { ticks: { autoSkip: true, maxTicksLimit: 12 } },
+        y: { beginAtZero: true, precision: 0 }
+      }
+    }
+  });
+
+  // Pie por tipo
+  const ctxPie = document.getElementById('chartPie').getContext('2d');
+  new Chart(ctxPie, {
+    type: 'pie',
+    data: {
+      labels: CHART_DATA.tipos_labels,
+      datasets: [{ data: CHART_DATA.tipos_values }]
+    },
+    options: { responsive: true }
+  });
+</script>
+{% endblock %}

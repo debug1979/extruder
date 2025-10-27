@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}OC #{{ oc.id }}{% endblock %}
+{% block page_title %}Abastecimiento{% endblock %}
+{% block crumb_here %}Detalle OC{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+  <div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <strong>OC #{{ oc.id }} — {{ oc.get_estado_display|default:oc.estado }}</strong>
+      <a class="btn btn-outline-secondary btn-sm" href="{% url 'abastecimiento:ocs_lista' %}">Volver</a>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-3">
+          <div class="form-label small mb-1">Solicitante</div>
+          <div class="form-control form-control-sm bg-light">{{ oc.solicitante.get_full_name|default:oc.solicitante.username }}</div>
+        </div>
+        <div class="col-md-3">
+          <div class="form-label small mb-1">Responsable</div>
+          <div class="form-control form-control-sm bg-light">{{ oc.responsable.get_full_name|default:oc.responsable.username }}</div>
+        </div>
+        <div class="col-md-3">
+          <div class="form-label small mb-1">Proveedor</div>
+          <div class="form-control form-control-sm bg-light">
+            {{ oc.proveedor_nombre|default:"-" }}{% if oc.proveedor_rut %} ({{ oc.proveedor_rut }}){% endif %}
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="form-label small mb-1">Fecha compromiso</div>
+          <div class="form-control form-control-sm bg-light">{{ oc.fecha_compromiso|date:"d-m-Y"|default:"-" }}</div>
+        </div>
+
+        <div class="col-md-3">
+          <div class="form-label small mb-1">Estado</div>
+          <div class="form-control form-control-sm bg-light">{{ oc.get_estado_display|default:oc.estado }}</div>
+        </div>
+        <div class="col-md-3">
+          <div class="form-label small mb-1">Aprobado por</div>
+          <div class="form-control form-control-sm bg-light">
+            {% if oc.approved_by %}{{ oc.approved_by.get_full_name|default:oc.approved_by.username }}{% else %}-{% endif %}
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="form-label small mb-1">Aprobado el</div>
+          <div class="form-control form-control-sm bg-light">{{ oc.approved_at|date:"d-m-Y H:i"|default:"-" }}</div>
+        </div>
+        <div class="col-12">
+          <div class="form-label small mb-1">Comentario</div>
+          <div class="form-control form-control-sm bg-light" style="min-height:38px">{{ oc.comentario|default:"-" }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-footer d-flex gap-2">
+      <form method="post" action="{% url 'abastecimiento:aprobar_oc' oc.id %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="approve">
+        <button class="btn btn-success btn-sm" type="submit">Aprobar</button>
+      </form>
+      <form method="post" action="{% url 'abastecimiento:aprobar_oc' oc.id %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="reject">
+        <button class="btn btn-danger btn-sm" type="submit">Rechazar</button>
+      </form>
+      <form class="ms-auto d-flex gap-2" method="post" action="{% url 'abastecimiento:coordinar_entrega' oc.id %}">
+        {% csrf_token %}
+        <input type="date" name="fecha" class="form-control form-control-sm" value="{{ oc.fecha_compromiso|date:'Y-m-d' }}">
+        <input type="text" name="nota" class="form-control form-control-sm" placeholder="Nota coordinación">
+        <button class="btn btn-primary btn-sm" type="submit">Guardar coordinación</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header"><strong>Líneas</strong></div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered mb-0 align-middle">
+          <thead class="table-light">
+            <tr>
+              <th style="width:80px">Pref</th>
+              <th style="width:160px">Código</th>
+              <th>Nombre</th>
+              <th style="width:70px">UD</th>
+              <th style="width:110px" class="text-end">Cant</th>
+              <th style="width:130px" class="text-end">Recibida</th>
+              <th style="width:110px">Estado</th>
+              <th style="width:280px">Recepción</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ln in oc.lineas.all %}
+            <tr>
+              <td>{{ ln.prefijo }}</td>
+              <td><code>{{ ln.kopr }}</code></td>
+              <td>{{ ln.nokopr }}</td>
+              <td>{{ ln.ud }}</td>
+              <td class="text-end">{{ ln.cantidad }}</td>
+              <td class="text-end">{{ ln.cantidad_recibida }}</td>
+              <td>{{ ln.get_estado_display|default:ln.estado }}</td>
+              <td>
+                <form class="d-flex gap-2" method="post" action="{% url 'abastecimiento:recibir_linea' ln.id %}">
+                  {% csrf_token %}
+                  <input type="number" step="0.001" min="0" name="cantidad" class="form-control form-control-sm" placeholder="Cantidad">
+                  <input type="text" name="nota" class="form-control form-control-sm" placeholder="Nota">
+                  <button class="btn btn-outline-primary btn-sm" type="submit">Aplicar</button>
+                </form>
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" class="text-center text-muted py-3">Sin líneas</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><strong>Seguimiento</strong></div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-sm table-striped mb-0 align-middle">
+          <thead class="table-light">
+            <tr>
+              <th style="width:160px">Fecha</th>
+              <th style="width:140px">Tipo</th>
+              <th style="width:90px">Línea</th>
+              <th style="width:140px">Cant</th>
+              <th style="width:160px">Entrega</th>
+              <th>Observación</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ev in oc.seguimientos.all %}
+            <tr>
+              <td>{{ ev.fecha_evento|date:"d-m-Y H:i" }}</td>
+              <td>{{ ev.get_tipo_display|default:ev.tipo }}</td>
+              <td>{% if ev.linea_id %}{{ ev.linea_id }}{% else %}-{% endif %}</td>
+              <td>{{ ev.cantidad|default:"-" }}</td>
+              <td>{{ ev.fecha_entrega|date:"d-m-Y"|default:"-" }}</td>
+              <td>{{ ev.observacion|default:"-" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-3">Sin eventos</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

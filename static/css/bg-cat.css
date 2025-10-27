@@ -1,0 +1,30 @@
+/* static/css/bg-cat.css */
+/* Fondo sutil para todo el sitio */
+:root{
+  --bg-opacity: .10;          /* Intensidad del fondo (0 a 1) */
+  --bg-blur: 2px;             /* Desenfoque ligero */
+  --bg-darken: rgba(0,0,0,.12); /* Oscurece apenas para legibilidad */
+}
+
+/* Dibujamos el fondo fuera del flujo, a pantalla completa */
+body::before{
+  content:"";
+  position: fixed;
+  inset: 0;
+  z-index: -1;                 /* detrás de todo */
+  background-image:
+    linear-gradient(var(--bg-darken), var(--bg-darken)),
+    url("../assets/img/fondologin.jpg"); /* <-- usa la misma imagen de bienvenida */
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  opacity: var(--bg-opacity);
+  filter: blur(var(--bg-blur));
+  transform: translateZ(0);    /* acelera en algunos navegadores */
+  pointer-events: none;
+}
+
+/* Asegura contraste suficiente en tarjetas y paneles claros */
+.card, .content, .app-content, .app-main{
+  backdrop-filter: none; /* nos quedamos con el fondo sutil global */
+}

@@ -1,0 +1,220 @@
+{# usuario/templates/usuario/crear.html #}
+{% extends "base.html" %}
+{% load static %}
+{% load form_extras %}
+
+{% block title %}Nuevo usuario{% endblock %}
+{% block page_title %}Usuarios{% endblock %}
+{% block crumb_here %}Crear usuario{% endblock %}
+
+{% block extra_head %}
+<style>
+  .wrap-narrow{max-width:1080px;margin:auto}
+  .card-title-mini{font-weight:600;font-size:.95rem;color:#6c757d;text-transform:uppercase;letter-spacing:.02em}
+  .help{font-size:.85rem;color:#6c757d}
+  .clean .form-control,.clean .form-select,.clean .form-check-input{background:#fff;color:#212529;border:1px solid #ced4da}
+  .g-compact{row-gap:.9rem}
+
+  /* Avatar */
+  .avatar-box{width:96px;height:96px;border-radius:12px;background:#f8f9fa;border:1px solid #dee2e6;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .avatar-box img{width:100%;height:100%;object-fit:cover;display:block}
+  .avatar-placeholder{width:44px;height:44px;opacity:.35}
+
+  /* Línea de switches horizontal */
+  .switch-line{display:flex;gap:2rem;align-items:center;flex-wrap:wrap}
+  .switch-item{display:flex;align-items:center;gap:.6rem}
+  .switch-label{font-weight:600;white-space:nowrap}
+  .status-pill{font-size:.86rem;white-space:nowrap}
+</style>
+{% endblock %}
+
+{% block content %}
+<form id="userCreateForm" method="post" enctype="multipart/form-data" class="clean" autocomplete="off" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger mb-3">{{ form.non_field_errors }}</div>{% endif %}
+
+  <div class="wrap-narrow">
+
+    <!-- Datos del usuario -->
+    <div class="card mb-3">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span class="card-title-mini">Datos del usuario</span>
+        <a href="{% url 'usuario_lista' %}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-arrow-left"></i> Volver a la lista
+        </a>
+      </div>
+      <div class="card-body">
+        <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3 g-compact">
+          <div class="col">
+            <label class="form-label small" for="{{ form.username.id_for_label }}">Usuario</label>
+            {{ form.username|add_class:"form-control form-control-sm" }}
+            {{ form.username.errors }}
+          </div>
+          <div class="col">
+            <label class="form-label small" for="{{ form.email.id_for_label }}">Email</label>
+            {{ form.email|add_class:"form-control form-control-sm" }}
+            {{ form.email.errors }}
+          </div>
+          <div class="col">
+            <label class="form-label small" for="{{ form.first_name.id_for_label }}">Nombre</label>
+            {{ form.first_name|add_class:"form-control form-control-sm" }}
+            {{ form.first_name.errors }}
+          </div>
+          <div class="col">
+            <label class="form-label small" for="{{ form.last_name.id_for_label }}">Apellido</label>
+            {{ form.last_name|add_class:"form-control form-control-sm" }}
+            {{ form.last_name.errors }}
+          </div>
+          <div class="col">
+            <label class="form-label small" for="{{ form.password1.id_for_label }}">Contraseña</label>
+            {{ form.password1|add_class:"form-control form-control-sm" }}
+            {{ form.password1.errors }}
+          </div>
+          <div class="col">
+            <label class="form-label small" for="{{ form.password2.id_for_label }}">Confirmación</label>
+            {{ form.password2|add_class:"form-control form-control-sm" }}
+            {{ form.password2.errors }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Perfil -->
+    <div class="card">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span class="card-title-mini">Perfil</span>
+        <div class="d-flex gap-2">
+          <a class="btn btn-outline-secondary btn-sm" href="{% url 'usuario_lista' %}">Cancelar</a>
+          <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-save"></i> Crear usuario</button>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <div class="row g-3">
+          <!-- Avatar -->
+          <div class="col-auto">
+            <div id="avatarBox" class="avatar-box d-none" aria-hidden="true">
+              <img id="avatarImg" alt="">
+            </div>
+            <div id="avatarPh" class="avatar-box">
+              <svg class="avatar-placeholder" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5Zm0 2c-5 0-9 2.5-9 5.5V22h18v-2.5C21 16.5 17 14 12 14Z"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="col-12 col-md-5 col-xl-4">
+            <label class="form-label small" for="{{ form.foto.id_for_label }}">Foto (opcional)</label>
+            {{ form.foto|add_class:"form-control form-control-sm" }}
+            <div class="help mt-1">JPG o PNG. Máx. ~2MB.</div>
+            {{ form.foto.errors }}
+          </div>
+
+          <div class="w-100"></div>
+
+          <div class="col-12 col-md-6 col-xl-4">
+            <label class="form-label small" for="{{ form.tipo.id_for_label }}">Tipo de perfil</label>
+            {{ form.tipo|add_class:"form-select form-select-sm" }}
+            <div class="help">Ej.: Gerencia, Compras, Contabilidad.</div>
+            {{ form.tipo.errors }}
+          </div>
+
+          <!-- Línea horizontal con ambos switches y estados -->
+          <div class="col-12">
+            <div class="switch-line">
+              <div class="switch-item">
+                <span class="switch-label">Auto-aprueba solicitudes</span>
+                <div class="form-check form-switch m-0">
+                  {{ form.auto_approve|add_class:"form-check-input" }}
+                </div>
+                <span id="txtAuto" class="status-pill text-danger">No habilitado</span>
+              </div>
+
+              <div class="switch-item">
+                <span class="switch-label">Puede aprobar/rechazar OC</span>
+                <div class="form-check form-switch m-0">
+                  {{ form.can_approve|add_class:"form-check-input" }}
+                </div>
+                <span id="txtCan" class="status-pill text-danger">No habilitado</span>
+              </div>
+            </div>
+            {{ form.auto_approve.errors }} {{ form.can_approve.errors }}
+          </div>
+
+          <!-- Descripción debajo de toda la línea -->
+          <div class="col-12">
+            <div class="help">Si “Auto-aprueba” está activo, las OC creadas por este usuario se aprueban automáticamente.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+  const hasErrors = {{ form.errors|yesno:"true,false" }};
+  const form = document.getElementById('userCreateForm');
+
+  // desactivar autocompletar
+  ['{{ form.username.id_for_label }}','{{ form.email.id_for_label }}',
+   '{{ form.first_name.id_for_label }}','{{ form.last_name.id_for_label }}',
+   '{{ form.password1.id_for_label }}','{{ form.password2.id_for_label }}'
+  ].forEach(id=>{
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.setAttribute('autocomplete', el.type === 'password' ? 'new-password' : 'off');
+    el.setAttribute('autocapitalize','off');
+    el.setAttribute('autocorrect','off');
+    el.setAttribute('spellcheck','false');
+  });
+
+  // preview foto
+  const fileInp = document.getElementById('{{ form.foto.id_for_label }}');
+  const box = document.getElementById('avatarBox');
+  const img = document.getElementById('avatarImg');
+  const ph  = document.getElementById('avatarPh');
+
+  function hidePreview(){ box?.classList.add('d-none'); ph?.classList.remove('d-none'); img?.removeAttribute('src'); }
+  function showPreview(url){ if(img) img.src = url; ph?.classList.add('d-none'); box?.classList.remove('d-none'); }
+
+  if (!hasErrors && form) {
+    form.reset();
+    hidePreview();
+    fileInp && (fileInp.value = '');
+    const sel = document.getElementById('{{ form.tipo.id_for_label }}');
+    sel && (sel.selectedIndex = 0);
+  } else {
+    if (fileInp?.files?.[0]) showPreview(URL.createObjectURL(fileInp.files[0])); else hidePreview();
+  }
+
+  fileInp && fileInp.addEventListener('change', e=>{
+    const f = e.target.files && e.target.files[0];
+    if (!f) { hidePreview(); return; }
+    showPreview(URL.createObjectURL(f));
+  });
+
+  // estados rojo/verde junto a los switches
+  const swAuto = document.getElementById('{{ form.auto_approve.id_for_label }}');
+  const swCan  = document.getElementById('{{ form.can_approve.id_for_label }}');
+  const txtAuto = document.getElementById('txtAuto');
+  const txtCan  = document.getElementById('txtCan');
+
+  function paint(el, txt) {
+    if (!el || !txt) return;
+    if (el.checked) { txt.textContent = 'Habilitado'; txt.classList.remove('text-danger'); txt.classList.add('text-success'); }
+    else { txt.textContent = 'No habilitado'; txt.classList.remove('text-success'); txt.classList.add('text-danger'); }
+  }
+  paint(swAuto, txtAuto);
+  paint(swCan,  txtCan);
+  swAuto && swAuto.addEventListener('change', ()=>paint(swAuto, txtAuto));
+  swCan  && swCan.addEventListener('change',  ()=>paint(swCan,  txtCan));
+
+  // evitar repost
+  if (window.history.replaceState) window.history.replaceState(null, '', window.location.href);
+})();
+</script>
+{% endblock %}

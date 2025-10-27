@@ -1,0 +1,44 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Entrando…</title>
+  <link rel="stylesheet" href="{% static 'css/loader-paws.css' %}">
+  <style>
+    /* opcional: fondo detrás del velo */
+    body{
+      margin:0;
+      background: url("{% static 'assets/img/fondologin.jpg' %}") center/cover fixed no-repeat;
+    }
+  </style>
+</head>
+<body>
+  <!-- Overlay con huellas (idéntico al del base) -->
+  <div id="loader-paws" class="show" aria-hidden="false">
+    <div class="loader-box">
+      <div class="paw-field">
+        <span class="paw" style="--x:14; --y:18; --r:-20deg; --d:  0ms"></span>
+        <span class="paw" style="--x:28; --y:30; --r: 10deg; --d:120ms"></span>
+        <span class="paw" style="--x:45; --y:22; --r: -8deg; --d:240ms"></span>
+        <span class="paw" style="--x:62; --y:35; --r: 18deg; --d:360ms"></span>
+        <span class="paw" style="--x:78; --y:20; --r:-12deg; --d:480ms"></span>
+        <span class="paw" style="--x:18; --y:62; --r: 14deg; --d:600ms"></span>
+        <span class="paw" style="--x:36; --y:72; --r:-16deg; --d:720ms"></span>
+        <span class="paw" style="--x:54; --y:66; --r:  8deg; --d:840ms"></span>
+        <span class="paw" style="--x:70; --y:78; --r:-22deg; --d:960ms"></span>
+        <span class="paw" style="--x:86; --y:64; --r:  6deg; --d:1080ms"></span>
+      </div>
+      <div class="loader-text">Preparando tu sesión…</div>
+    </div>
+  </div>
+
+  <!-- Redirección automática -->
+  <script>
+    setTimeout(function () {
+      window.location.href = "{{ next_url|escapejs }}";
+    }, {{ delay_ms|default:2200 }});
+  </script>
+</body>
+</html>
