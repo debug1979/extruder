@@ -172,19 +172,52 @@ def api_producto_detalle(request):
         logger.exception("api_producto_detalle")
         return JsonResponse({"error": "error interno"}, status=500)
 
-# ------------------------ Crear OC con líneas ------------------------
+# ------------------------ Crear OC con líneas (draft flow + edición) ------------------------
 @login_required
 @transaction.atomic
 def solicitar_oc(request):
+    """
+    Nuevo flujo:
+    - GET sin oc_id: crea una cabecera BORRADOR (solicitante=request.user, responsable=request.user)
+      y redirige a la misma vista con ?oc_id=<id>. De este modo el template puede mostrar el id.
+    - GET con oc_id: carga la cabecera (si pertenece al usuario o es editable por él) y renderiza el formulario,
+      pasando la cabecera en contexto para mostrar el número de solicitud aunque esté en BORRADOR.
+    - POST: si viene oc_id y la cabecera existe y pertenece al solicitante y está en BORRADOR, actualiza esa cabecera
+      (borra/crea líneas) y la publica (o aplica auto-approve). Si no viene oc_id, se crea como antes.
+    """
     User = get_user_model()
-    if request.method != "POST":
-        responsables = User.objects.filter(is_active=True).order_by("first_name","username")
-        approvers = User.objects.filter(is_active=True, perfil__can_approve=True).order_by("first_name","username")
+
+    # ---------- GET ----------
+    if request.method == "GET":
+        oc_id = request.GET.get("oc_id")
+        if oc_id:
+            oc = OrdenCompraCabecera.objects.filter(pk=oc_id).select_related("solicitante").first()
+            # Si no existe o no es editable por este usuario, ignoramos y creamos nuevo draft
+            if not oc or oc.solicitante_id != request.user.id:
+                oc = None
+        else:
+            oc = None
+
+        if not oc:
+            # Crear borrador inmediatamente para reservar el id. Responsable = solicitante para cumplir FK not-null.
+            oc = OrdenCompraCabecera.objects.create(
+                usuario_crea=request.user,
+                solicitante=request.user,
+                responsable=request.user,
+                proveedor_rut="",
+                proveedor_nombre="",
+                comentario="",
+                estado="BORRADOR",
+            )
+            # Redirigir a la misma vista con oc_id para evitar crear múltiples borradores en refresh
+            return redirect(f"{request.path}?oc_id={oc.id}")
+
+        # cargar listas necesarias y contexto (igual que antes)
+        responsables = User.objects.filter(is_active=True).order_by("first_name", "username")
+        approvers = User.objects.filter(is_active=True, perfil__can_approve=True).order_by("first_name", "username")
 
         # --- exponer en el contexto si el usuario tiene auto-aprobación ---
         perfil = getattr(request.user, "perfil", None)
-
-        # detección robusta del flag de auto-aprobación (intenta varios nombres comunes)
         user_auto_approve = False
         if perfil:
             user_auto_approve = bool(
@@ -201,18 +234,23 @@ def solicitar_oc(request):
         except Exception:
             user_role_name = ""
 
+        # pasar la cabecera al template para mostrar el id aunque sea BORRADOR
         return render(request, "abastecimiento/solicitar_oc.html", {
             "responsables": responsables,
             "approvers": approvers,
             "user_auto_approve": user_auto_approve,
             "user_role_name": user_role_name,
+            "oc": oc,
         })
 
+    # ---------- POST ----------
+    # Se soporta actualizar un borrador existente (oc_id) o crear uno "legacy" si no se proporciona.
     responsable_id = request.POST.get("responsable")
     comentario     = request.POST.get("comentario") or ""
     prov_rut       = (request.POST.get("prov_rut") or "").strip()
     prov_nombre    = (request.POST.get("prov_nombre") or "").strip()
     meta_lines     = request.POST.get("meta_lines")
+    oc_id_post     = request.POST.get("oc_id")  # si el frontend envía el id del borrador
 
     # recomputar user_auto_approve para la rama POST
     perfil = getattr(request.user, "perfil", None)
@@ -230,27 +268,38 @@ def solicitar_oc(request):
         approver_id = (request.POST.get("approver") or "").strip()
         if not approver_id:
             messages.error(request, "Seleccione el aprobador.")
+            # si tenemos oc_id, redirigimos a ese borrador
+            if oc_id_post:
+                return redirect(f"{request.path}?oc_id={oc_id_post}")
             return redirect("abastecimiento:solicitar_oc")
         approver_user = User.objects.filter(pk=approver_id, is_active=True).first()
         if not approver_user or not getattr(getattr(approver_user, "perfil", None), "can_approve", False):
             messages.error(request, "Aprobador inválido.")
+            if oc_id_post:
+                return redirect(f"{request.path}?oc_id={oc_id_post}")
             return redirect("abastecimiento:solicitar_oc")
     else:
         approver_user = None
 
     if not responsable_id or not meta_lines:
         messages.error(request, "Responsable y líneas son obligatorios.")
+        if oc_id_post:
+            return redirect(f"{request.path}?oc_id={oc_id_post}")
         return redirect("abastecimiento:solicitar_oc")
 
     responsable = User.objects.filter(pk=responsable_id).first()
     if not responsable:
         messages.error(request, "Responsable inválido.")
+        if oc_id_post:
+            return redirect(f"{request.path}?oc_id={oc_id_post}")
         return redirect("abastecimiento:solicitar_oc")
 
     try:
         lines = json.loads(meta_lines)
     except Exception:
         messages.error(request, "Formato de líneas inválido.")
+        if oc_id_post:
+            return redirect(f"{request.path}?oc_id={oc_id_post}")
         return redirect("abastecimiento:solicitar_oc")
 
     # Deduplicar líneas por kopr (case-insensitive). Conservamos la primera ocurrencia.
@@ -270,42 +319,97 @@ def solicitar_oc(request):
 
     if not deduped_lines:
         messages.error(request, "No hay líneas válidas para crear (posiblemente todas eran duplicados).")
+        if oc_id_post:
+            return redirect(f"{request.path}?oc_id={oc_id_post}")
         return redirect("abastecimiento:solicitar_oc")
 
-    oc = OrdenCompraCabecera.objects.create(
-        usuario_crea=request.user,
-        solicitante=request.user,
-        responsable=responsable,
-        proveedor_rut=prov_rut,
-        proveedor_nombre=prov_nombre,
-        comentario=comentario,
-    )
+    # Si viene oc_id_post, intentamos actualizar ese borrador en lugar de crear otro
+    oc = None
+    if oc_id_post:
+        oc = OrdenCompraCabecera.objects.filter(pk=oc_id_post).first()
+        if not oc:
+            messages.error(request, "Borrador no encontrado.")
+            return redirect("abastecimiento:solicitar_oc")
+        # sólo el solicitante puede publicar/editar su borrador
+        if oc.solicitante_id != request.user.id:
+            messages.error(request, "No puede modificar esta solicitud.")
+            return redirect("abastecimiento:ocs_lista")
+        # sólo permitimos actualizar si está en BORRADOR (o quizá PENDIENTE según política)
+        if oc.estado != "BORRADOR":
+            messages.error(request, "Sólo se pueden editar borradores.")
+            return redirect("abastecimiento:detalle_oc", oc_id=oc.id)
 
-    creadas = 0
-    for ln in deduped_lines:
-        kopr = (ln.get("kopr") or "").strip()
-        if not kopr:
-            continue
-        pref = (ln.get("prefijo") or "MP").upper()[:2]
-        if pref not in dict(PREFIJOS):
-            pref = "MP"
-        ud  = (ln.get("ud") or "").strip()
-        try:
-            cantidad = Decimal(str(ln.get("cantidad") or "0"))
-        except Exception:
-            cantidad = Decimal("0")
-        OrdenCompraLinea.objects.create(
+        # actualizar campos
+        oc.responsable = responsable
+        oc.proveedor_rut = prov_rut
+        oc.proveedor_nombre = prov_nombre
+        oc.comentario = comentario
+        oc.usuario_modifica = request.user.id
+        oc.save(update_fields=["responsable","proveedor_rut","proveedor_nombre","comentario","usuario_modifica","fecha_modificacion"])
+
+        # reemplazar líneas viejas con las nuevas (simplificación: eliminar todas y crear)
+        OrdenCompraLinea.objects.filter(cabecera=oc).delete()
+
+        creadas = 0
+        for ln in deduped_lines:
+            kopr = (ln.get("kopr") or "").strip()
+            if not kopr:
+                continue
+            pref = (ln.get("prefijo") or "MP").upper()[:2]
+            if pref not in dict(PREFIJOS):
+                pref = "MP"
+            ud  = (ln.get("ud") or "").strip()
+            try:
+                cantidad = Decimal(str(ln.get("cantidad") or "0"))
+            except Exception:
+                cantidad = Decimal("0")
+            OrdenCompraLinea.objects.create(
+                usuario_crea=request.user,
+                cabecera=oc, prefijo=pref, kopr=kopr, nokopr=(ln.get("nokopr") or ""),
+                ud=ud, cantidad=cantidad
+            )
+            creadas += 1
+
+        # Publicar: intentar auto-approve; si no auto-approve, marcar como PENDIENTE
+        if not oc.try_auto_approve(by_user=request.user):
+            oc.estado = "PENDIENTE"
+            oc.save(update_fields=["estado","fecha_modificacion"])
+
+    else:
+        # No venía oc_id_post -> crear nueva OC (como antes)
+        oc = OrdenCompraCabecera.objects.create(
             usuario_crea=request.user,
-            cabecera=oc, prefijo=pref, kopr=kopr, nokopr=(ln.get("nokopr") or ""),
-            ud=ud, cantidad=cantidad
+            solicitante=request.user,
+            responsable=responsable,
+            proveedor_rut=prov_rut,
+            proveedor_nombre=prov_nombre,
+            comentario=comentario,
         )
-        creadas += 1
 
-    # Si el solicitante tiene auto-aprobación, try_auto_approve marcará la OC como aprobada
-    oc.try_auto_approve(by_user=request.user)
+        creadas = 0
+        for ln in deduped_lines:
+            kopr = (ln.get("kopr") or "").strip()
+            if not kopr:
+                continue
+            pref = (ln.get("prefijo") or "MP").upper()[:2]
+            if pref not in dict(PREFIJOS):
+                pref = "MP"
+            ud  = (ln.get("ud") or "").strip()
+            try:
+                cantidad = Decimal(str(ln.get("cantidad") or "0"))
+            except Exception:
+                cantidad = Decimal("0")
+            OrdenCompraLinea.objects.create(
+                usuario_crea=request.user,
+                cabecera=oc, prefijo=pref, kopr=kopr, nokopr=(ln.get("nokopr") or ""),
+                ud=ud, cantidad=cantidad
+            )
+            creadas += 1
+
+        oc.try_auto_approve(by_user=request.user)
 
     # Mensajes al usuario: líneas creadas y duplicados omitidos (si los hubo)
-    msg = f"OC #{oc.id} creada con {creadas} línea(s)."
+    msg = f"OC #{oc.id} guardada con {creadas} línea(s)."
     if duplicates:
         msg += f" Se omitieron {duplicates} línea(s) duplicadas."
     messages.success(request, msg)
